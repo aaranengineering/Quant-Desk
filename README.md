@@ -97,3 +97,14 @@ inverse-volatility allocation) use the existing development cache, no API key
 prompt and no holdout data. Compare identical windows with the passive benchmark
 and cost stress. These are simplified unlevered variants, not replications of
 the cited academic strategies. All results remain private locally.
+
+## Academic and official issuer evidence
+
+The research desk also examines the publicly downloadable Kenneth French
+academic portfolios and iShares issuer monthly NAV total returns. The original
+publisher pages identify the datasets; downloads live only under the ignored
+`.research-cache/` directory and resulting reports under ignored
+`historical-output/`. Those are **descriptive research** and **retrospective
+monthly approximations**, not replicas of investable academic portfolios or
+validated executable strategies. Monthly drawdowns can materially understate
+daily risk, so these runs cannot qualify a strategy for the paper operator.
