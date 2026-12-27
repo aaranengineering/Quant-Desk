@@ -4,6 +4,8 @@ import json
 import math
 import statistics
 import time
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -18,6 +20,7 @@ START="2018-12-31"
 END="2021-12-31"
 CACHE=Path(".research-cache/intraday-30min.json")
 OUT=Path("historical-output/intraday-lab.json")
+CHUNKS=Path(".research-cache/intraday-chunks")
 TRIALS=("last_half_hour","opening_range_breakout")
 SOURCES={"last_half_hour":"https://doi.org/10.1016/j.jfineco.2018.05.009",
          "opening_range_breakout":"https://doi.org/10.1016/j.frl.2012.09.001"}
@@ -42,49 +45,79 @@ def expected(calendar_row):
         raise ValueError("Calendar session not divisible into 30-minute bars")
     return times
 
-def fetch(get):
-    calendar=get("https://paper-api.alpaca.markets/v2/calendar",{"start":START,"end":END,"date_type":"TRADING"})
-    indexes={r["date"]:expected(r) for r in calendar}
-    if not indexes or list(indexes)!=sorted(indexes):
-        raise ValueError("Invalid market calendar")
-    data={n:{d:{} for d in indexes} for n in SYMBOLS}
-    params={"symbols":",".join(SYMBOLS),"timeframe":"30Min","start":START+"T00:00:00-05:00",
-            "end":(date.fromisoformat(END)+timedelta(days=1)).isoformat()+"T00:00:00-05:00",
+def fetch_chunk(get,n,indexes,lo,hi):
+    path=CHUNKS/f"{n}-{lo}-{hi}.json"
+    if path.is_file():
+        obj=json.loads(path.read_text())
+        compact=obj["sessions"]
+        if hash_payload(compact)!=obj["sha256"] or set(compact)!=set(indexes) or any(len(compact[d])!=len(indexes[d]) for d in indexes):
+            raise ValueError("Invalid existing intraday chunk")
+        return compact
+    data={d:{} for d in indexes}
+    params={"symbols":n,"timeframe":"30Min","start":lo+"T00:00:00-05:00",
+            "end":(date.fromisoformat(hi)+timedelta(days=1)).isoformat()+"T00:00:00-05:00",
             "limit":10000,"adjustment":"all","feed":"sip","sort":"asc"}
     seen=set()
-    for p in range(100):
+    for p in range(500):
         res=get("https://data.alpaca.markets/v2/stocks/bars",params)
-        for n,bars in res["bars"].items():
-            if n not in data:
+        for symbol,bars in res["bars"].items():
+            if symbol!=n:
                 raise ValueError("Unexpected ticker")
             for b in bars:
                 dt=stamp(b["t"]); d=dt.date().isoformat(); k=dt.isoformat()
                 if d in indexes and k in indexes[d]:
-                    if k in data[n][d]:
+                    if k in data[d]:
                         raise ValueError("Duplicate regular-session bar")
                     values=[float(b[x]) for x in ("o","h","l","c")]
                     if any(not math.isfinite(v) or v<=0 for v in values) or not(values[2]<=min(values[0],values[3])<=max(values[0],values[3])<=values[1]):
                         raise ValueError("Invalid OHLC")
-                    data[n][d][k]=values
+                    data[d][k]=values
         token=res.get("next_page_token")
         if not token:
             break
         if token in seen:
-            raise ValueError("Duplicate page")
-        seen.add(token);params={**params,"page_token":token};time.sleep(.3)
+            raise ValueError("Duplicate page token")
+        seen.add(token);params={**params,"page_token":token}
+        if (p+1)%15==0:
+            print(f"{n} {lo[:4]}: {p+1} pages checked",flush=True)
     else:
-        raise ValueError("Incomplete history: pagination cap")
-    problems=[]
-    compact={n:{} for n in SYMBOLS}
-    for n in SYMBOLS:
-        for d,ts in indexes.items():
-            if set(data[n][d])!=set(ts):
-                problems.append((n,d,len(data[n][d]),len(ts)))
-            else:
-                compact[n][d]=[data[n][d][k] for k in ts]
+        raise ValueError("Incomplete history: chunk pagination cap")
+    problems=[(d,len(data[d]),len(ts)) for d,ts in indexes.items() if set(data[d])!=set(ts)]
     if problems:
-        raise ValueError(f"Incomplete regular-session data; {len(problems)} symbol-days: {problems[:8]}")
+        raise ValueError(f"Incomplete regular-session data, {n}: {problems[:8]}")
+    compact={d:[data[d][k] for k in ts] for d,ts in indexes.items()}
+    private_write(path,{"sessions":compact,"sha256":hash_payload(compact)})
+    print(f"Validated chunk {n} {lo[:4]}: {len(compact)} sessions",flush=True)
     return compact
+
+def fetch(pair):
+    get=reader(*pair)
+    calendar=get("https://paper-api.alpaca.markets/v2/calendar",{"start":START,"end":END,"date_type":"TRADING"})
+    indexes={r["date"]:expected(r) for r in calendar}
+    if not indexes or list(indexes)!=sorted(indexes):
+        raise ValueError("Invalid market calendar")
+    groups={}
+    for d,ts in indexes.items():
+        groups.setdefault(d[:4],{})[d]=ts
+    jobs=[(n,year,ix,min(ix),max(ix)) for year,ix in groups.items() for n in SYMBOLS]
+    lock=threading.Lock()
+    next_allowed=[0.]
+    def worker(job):
+        n,year,ix,lo,hi=job
+        get_local=reader(*pair)
+        def limited(endpoint,params):
+            with lock:
+                wait=next_allowed[0]-time.monotonic()
+                if wait>0:time.sleep(wait)
+                next_allowed[0]=time.monotonic()+.45 # <134 starts/min aggregate
+            return get_local(endpoint,params)
+        return n,year,fetch_chunk(limited,n,ix,lo,hi)
+    completed={}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        tasks=[pool.submit(worker,job) for job in jobs]
+        for future in as_completed(tasks):
+            n,year,chunk=future.result();completed[n,year]=chunk
+    return {n:{d:bars for year in sorted(groups) for d,bars in completed[n,year].items()} for n in SYMBOLS}
 
 def load():
     if CACHE.is_file():
@@ -93,7 +126,7 @@ def load():
             raise ValueError("Cache integrity")
         return obj["data"],obj["sha256"]
     print("Downloading consolidated 30-minute bars for three liquid ETF research proxies...",flush=True)
-    data=fetch(reader(*credentials()))
+    data=fetch(credentials())
     sha=hash_payload(data)
     private_write(CACHE,{"data":data,"sha256":sha,"feed":"sip","period":[START,END]})
     return data,sha
