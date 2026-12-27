@@ -188,8 +188,8 @@ def main():
     complete=PRICE_CACHE.is_file() and all((CACHE_ROOT/f"{n}-{y}.json").is_file() for n in NAMES for y in (2019,2020,2021))
     get=None
     if not complete:
-        key=os.environ.get("ALPACA_PAPER_KEY") or getpass.getpass("Paper-only key ID: ")
-        secret=os.environ.get("ALPACA_PAPER_SECRET") or getpass.getpass("Paper-only secret: ")
+        from paper_credentials import credentials
+        key,secret=credentials()
         if not key or not secret:
             raise SystemExit("No credentials provided; no download")
         get=reader(key,secret)

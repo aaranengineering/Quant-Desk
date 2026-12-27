@@ -80,8 +80,8 @@ def load_data(refresh=False):
         if dates[0].isoformat()!=START or dates[-1].isoformat()!=END:
             raise ValueError("Wrong cached development data range")
         return data,payload["feed"],payload["sha256"]
-    key=os.environ.get("ALPACA_PAPER_KEY") or getpass.getpass("Paper-only key ID: ")
-    secret=os.environ.get("ALPACA_PAPER_SECRET") or getpass.getpass("Paper-only secret: ")
+    from paper_credentials import credentials
+    key,secret=credentials()
     if not key or not secret:
         raise ValueError("Paper credentials required")
     data,feed,_=fetch_available(reader(key,secret),start=START,end=END)

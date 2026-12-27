@@ -35,6 +35,7 @@ def reader(key, secret):
     opener=build_opener(NoRedirect())
     def get(endpoint, params):
         if endpoint not in ("https://paper-api.alpaca.markets/v2/calendar",
+                            "https://paper-api.alpaca.markets/v2/account",
                             "https://data.alpaca.markets/v2/stocks/bars",
                             "https://data.alpaca.markets/v1beta1/news"):
             raise ValueError("Endpoint denied")
@@ -143,8 +144,8 @@ def main():
     parser.add_argument("--output",default="historical-output")
     parser.add_argument("--feed",choices=("auto","iex","sip"),default="auto")
     args=parser.parse_args()
-    key=os.environ.get("ALPACA_PAPER_KEY") or getpass.getpass("Paper-only key ID: ")
-    secret=os.environ.get("ALPACA_PAPER_SECRET") or getpass.getpass("Paper-only secret: ")
+    from paper_credentials import credentials
+    key,secret=credentials()
     if not key or not secret:
         raise SystemExit("Paper-only keys required; no request sent.")
     try:

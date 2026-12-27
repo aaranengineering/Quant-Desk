@@ -108,3 +108,20 @@ publisher pages identify the datasets; downloads live only under the ignored
 monthly approximations**, not replicas of investable academic portfolios or
 validated executable strategies. Monthly drawdowns can materially understate
 daily risk, so these runs cannot qualify a strategy for the paper operator.
+
+## Optional Mac Keychain storage (paper credentials only)
+
+The owner can avoid retyping keys by running:
+
+```sh
+python3 paper_credentials.py setup
+```
+
+Apple's native hidden password prompts store two entries in the local login
+Keychain. The program checks the paper-only account with a GET; it never prints
+the keys or account details. Subsequent research scripts use the Keychain pair
+when both exist, or explicit environment variables if both are present. The
+user can remove the Quant Desk paper entries using Keychain Access and revoke the
+paper keys at Alpaca. Do not put keys in .env files, GitHub, shell history or
+chat. This doesn't make the keys accessible while the Mac is offline, and
+doesn't enable live trading or automatic broker order submission.
