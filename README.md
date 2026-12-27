@@ -69,3 +69,21 @@ provider data in the repository. Current universe is deliberately a fixed
 surviving sample, which limits conclusions. See the official
 [historical bars](https://docs.alpaca.markets/us/reference/stockbars) and
 [market calendar](https://docs.alpaca.markets/us/reference/legacycalendar) docs.
+
+## Development lab
+
+Original momentum-v1 is retained unchanged. The lab preregisters three
+additional published-research-inspired hypotheses and tests only 2017–2021.
+The previously inspected 2022–2025 holdout is prohibited in this lab. All runs
+are compared with passive 75% exposure (zero cash interest assumed), stressed
+costs and risk limits. A passing screen is only a candidate for additional
+robustness/forward testing, not evidence of future profitability.
+
+```sh
+python3 research_lab.py
+```
+
+The first run prompts for paper-only keys, saves verified historical development
+bars in an ignored, private local cache, and writes the private report under
+`historical-output/`. Neither raw data nor credentials go to GitHub; later runs
+use the cached bars without authentication. `--refresh` deliberately re-downloads.

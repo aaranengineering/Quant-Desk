@@ -84,11 +84,13 @@ def targets(data, previous, lookback, risk):
     weight = min(risk.max_position,risk.max_invested/len(names))
     return {n:weight for n in names}
 
-def run(data, risk=Risk(), lookback=63, cadence=21, benchmark=False):
+def run(data, risk=Risk(), lookback=63, cadence=21, benchmark=False,
+        signal_fn=None, benchmark_weight=1.0):
     dates = validate(data)
     if not (0 < risk.initial_cash and 0 < risk.max_position <= 1 and
             0 < risk.max_invested <= 1 and 0 < risk.max_drawdown < 1 and
-            0 <= risk.cost_bps <= 1000 and lookback >= 1 and cadence >= 1):
+            0 <= risk.cost_bps <= 1000 and lookback >= 1 and cadence >= 1 and
+            0 <= benchmark_weight <= 1):
         raise ValueError("Invalid configuration")
     if len(dates) <= lookback+1:
         raise ValueError("Insufficient history")
@@ -106,8 +108,12 @@ def run(data, risk=Risk(), lookback=63, cadence=21, benchmark=False):
             halt=True
         rebalance = (i-lookback-1)%cadence == 0
         if halt or (benchmark and i==lookback+1) or (not benchmark and rebalance):
-            w = {} if halt else ({n:1/len(names) for n in names} if benchmark else
-                    targets(data,prev,lookback,risk))
+            w = {} if halt else ({n:benchmark_weight/len(names) for n in names} if benchmark else
+                    (signal_fn(data,prev,risk) if signal_fn else targets(data,prev,lookback,risk)))
+            if (any(n not in pos or not math.isfinite(v) or v<0 for n,v in w.items())
+                or sum(w.values()) > (1.0 if benchmark else risk.max_invested) + 1e-9
+                or (not benchmark and any(v>risk.max_position+1e-9 for v in w.values()))):
+                raise RuntimeError("Signal exceeds portfolio risk limits")
             desired = {n:open_value*w.get(n,0)/prices[n] for n in names}
             # Sells first; buying is cash constrained including expenses.
             for n in names:
