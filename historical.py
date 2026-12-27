@@ -35,7 +35,8 @@ def reader(key, secret):
     opener=build_opener(NoRedirect())
     def get(endpoint, params):
         if endpoint not in ("https://paper-api.alpaca.markets/v2/calendar",
-                            "https://data.alpaca.markets/v2/stocks/bars"):
+                            "https://data.alpaca.markets/v2/stocks/bars",
+                            "https://data.alpaca.markets/v1beta1/news"):
             raise ValueError("Endpoint denied")
         request=Request(endpoint+"?"+urlencode(params),method="GET",
                         headers={"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,
