@@ -4,3 +4,5 @@ __pycache__/
 .env
 report/
 .DS_Store
+
+historical-output/

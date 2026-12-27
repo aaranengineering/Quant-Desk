@@ -45,3 +45,26 @@ drawdowns and a range of regimes. All prices and P&L are fictional USD.
    real investment decisions and submits any live trades personally.
 
 No connection to Silverlanee or house-moving savings.
+
+## Historical research adapter (not yet connected)
+
+```sh
+python3 historical.py
+```
+
+Use a **paper-only** Alpaca key and secret in the secure terminal prompts (not
+in chat, source code, shell history, or a GitHub commit). The adapter only reads
+the paper market calendar and historical daily bars. It validates every
+symbol's market-session coverage, follows pagination, and uses all-adjusted
+IEX prices by default. Free delayed SIP access may be tested separately if
+entitled; no subscription upgrade.
+
+The fixed hypothesis uses the 2017–2021 development period and 2022–2025 holdout.
+A buy-and-hold SPY comparator, equal-weight passive comparator and doubled-cost
+sensitivity are included. The initial historical read is not proof of alpha;
+further walk-forward, perturbation, placebo and paper validation are required.
+Only the private local research report is saved, with a data fingerprint; no raw
+provider data in the repository. Current universe is deliberately a fixed
+surviving sample, which limits conclusions. See the official
+[historical bars](https://docs.alpaca.markets/us/reference/stockbars) and
+[market calendar](https://docs.alpaca.markets/us/reference/legacycalendar) docs.
