@@ -87,3 +87,13 @@ The first run prompts for paper-only keys, saves verified historical development
 bars in an ignored, private local cache, and writes the private report under
 `historical-output/`. Neither raw data nor credentials go to GitHub; later runs
 use the cached bars without authentication. `--refresh` deliberately re-downloads.
+
+```sh
+python3 allocation_lab.py
+```
+
+Two distinct, predeclared risk-allocation hypotheses (volatility targeting and
+inverse-volatility allocation) use the existing development cache, no API key
+prompt and no holdout data. Compare identical windows with the passive benchmark
+and cost stress. These are simplified unlevered variants, not replications of
+the cited academic strategies. All results remain private locally.
