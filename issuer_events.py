@@ -12,7 +12,9 @@ OUT=Path("historical-output/issuer-earnings-pilot.json")
 HOLD=20
 GROWTH=20.0
 
-def evaluate(data,facts):
+def evaluate(data,facts,hold=HOLD):
+    if hold not in (3,20):
+        raise ValueError('Only the preregistered 3- and 20-session horizons are supported')
     dates=[d.isoformat() for d in validate(data)]
     rows=[]
     for r in facts:
@@ -20,7 +22,7 @@ def evaluate(data,facts):
             continue
         # No same day activation; no reliance on exact press release clock time.
         i=bisect.bisect_right(dates,r["release_date"])
-        j=i+HOLD
+        j=i+hold
         if i>=len(dates) or j>=len(dates):
             continue
         if dates[i]<"2019-01-02" or dates[j]>"2021-12-31" or r["ticker"] not in data:
@@ -44,7 +46,7 @@ def evaluate(data,facts):
         results[name]={k:stats([r for r in rows if lo<=r["entry"] and r["exit"]<=hi and r["category"]==k])
                        for k in ("high_growth","other")}
     return {"classification":"Descriptive company release pilot, not actual earnings surprise or independent validation.",
-         "fixed_rule":"GAAP diluted quarterly EPS grew >=20% year-over-year; compare to other releases; next session open, 20-session horizon.",
+         "fixed_rule":f"GAAP diluted quarterly EPS grew >=20% year-over-year; compare to other releases; next session open, {hold}-session horizon.",
          "sample":"Three longstanding US mega-caps, retrospectively selected; 2019–2021.",
          "summary":results,"rows":rows,
          "warnings":["GAAP EPS growth can reflect buybacks, one-off taxes, base effects or reserve releases; not analyst surprise.",
