@@ -86,6 +86,23 @@ def simulate(data,dates,weights,fee_bps):
 
 def main():
     data={n:load(ROOT/(n+"-download")) for n in FUNDS}
+    recovered={}
+    # Issuer's August 2014 IAU performance cell is "--". Reconstruct
+    # exclusively from its documented July 31 and Aug 29 end NAVs; ensure
+    # no ex-dividend entries in August, and verify adjacent September.
+    if 201408 not in data["IAU"]:
+        historical={r[0]:r[1:] for r in rows(ROOT/"IAU-download","Historical") if len(r)>=3}
+        aug=[r for d,r in historical.items() if d.startswith("Aug ") and d.endswith(", 2014")]
+        if len(aug)!=21 or any(r[1]!="--" for r in aug):
+            raise ValueError("Unable to verify IAU missing month")
+        jul=float(historical["Jul 31, 2014"][0])
+        aug_end=float(historical["Aug 29, 2014"][0])
+        sep=float(historical["Sep 30, 2014"][0])
+        if abs((sep/aug_end-1)-data["IAU"][201409])>.001:
+            raise ValueError("Adjacent issuer NAV discrepancy")
+        data["IAU"][201408]=aug_end/jul-1
+        recovered["IAU-201408"]={"july_31_nav":jul,"august_29_nav":aug_end,
+            "observations":len(aug),"ex_dividends":0,"derived_return":data["IAU"][201408]}
     windows=[]
     for lo,hi in WINDOWS:
         dates=month_list(lo,hi)
@@ -100,7 +117,7 @@ def main():
                    "0% cash yield for all; USD no FX or taxes.",
                    "Quality-only and broad benchmarks intentionally exceed per-instrument active risk cap; not trade proposals.",
                    "Prior drawdown stop cannot be simulated reliably at monthly frequency. No candidate approval."],
-       "fixed_allocations":PORTFOLIOS,"windows":windows}
+       "fixed_allocations":PORTFOLIOS,"explicit_nav_reconstructions":recovered,"windows":windows}
     private_write(Path("historical-output/issuer-screen.json"),report)
     for w in windows:
         print(w["start"],w["end"])
