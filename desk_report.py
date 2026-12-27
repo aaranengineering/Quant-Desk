@@ -21,6 +21,13 @@ def main():
     register=read("trial-register.json",{"trials":[],"approved_for_paper_execution":[],"count":0})
     intraday=read("intraday-lab.json",{})
     approvals=register.get("approved_for_paper_execution",[])
+    active=read("active-stock-lab.json",{})
+    shadow_files=sorted(p for p in (DIR/"shadow").glob("20*.json"))
+    shadow=json.loads(shadow_files[-1].read_text()) if shadow_files else {}
+    rehearsal=read("shadow/rehearsal.json",{})
+    radar_rows="".join(f"<tr><td>{html.escape(n)}</td><td>{pct(x['close_to_close_pct'])}</td><td>{decimal(x['opening_relative_volume'])}×</td><td>{pct(x['session_range_pct'])}</td></tr>" for n,x in shadow.get("radar",{}).items())
+    shadow_text=f"Last captured session: {shadow['session']} · {len(shadow_files)} forward sessions. Observations only." if shadow else ("Historical rehearsal verified; waiting for first prospective session." if rehearsal else "Waiting for a validated rehearsal.")
+    
     completed=len(list(Path(".research-cache/intraday-chunks").glob("*.json")))
     cells=[]
     for w in intraday.get("windows",[]):
@@ -28,6 +35,9 @@ def main():
             x=t["base"];stress=t["double_cost"];comp=t["unconditional_benchmark"]
             status="Screen pass only" if t["screen_pass"] else "Rejected"
             cells.append(f"<tr><td>{html.escape(name.replace('_',' ').title())}</td><td>{w['start']} – {w['end']}</td><td>{pct(x['return_pct'])}</td><td>{pct(stress['return_pct'])}</td><td>{pct(x['day_end_max_drawdown_pct'])}</td><td>{decimal(x['mean_net_trade_bps'])}</td><td>{x['trades']}</td><td>{pct(comp['return_pct'])}</td><td>{status}</td></tr>")
+    for w in active.get("windows",[]):
+        x=w["relative_volume_orb"];stress=w["double_cost"];comp=w["unfiltered_matched_orb"]
+        cells.append(f"<tr><td>Relative volume ORB</td><td>{w['start']} – {w['end']}</td><td>{pct(x['return_pct'])}</td><td>{pct(stress['return_pct'])}</td><td>{pct(x['day_end_max_drawdown_pct'])}</td><td>{decimal(x['mean_net_bps'])}</td><td>{x['trades']}</td><td>{pct(comp['return_pct'])}</td><td>Rejected</td></tr>")
     body="".join(cells) or '<tr><td colspan="9">Intraday development data is being validated. No performance reported yet.</td></tr>'
     register_rows="".join(f"<li><span>{html.escape(x['id'])}</span><span>{html.escape(x['classification'])}</span></li>" for x in register["trials"])
     status="NO APPROVED STRATEGY" if not approvals else "STRATEGIES ON RESEARCH REGISTER"
@@ -63,6 +73,7 @@ a{{color:#a9cffd}}footer{{margin:20px 0;color:#93a2b7;font-size:13px}}
 <div><small>04 · Operator</small><p class="amber">Flat. No broker orders. Only qualified prospective paper studies advance.</p></div></div></section>
 <section class="panel"><h2>Intraday evidence</h2><p class="muted">Development results, not forecasts. Returns include estimated cost. Drawdowns are day-end marks; actual trading risk can be greater.</p>
 <div class="scroll"><table><thead><tr><th>Trial</th><th>Window</th><th>Return</th><th>Double cost</th><th>Drawdown</th><th>Mean trade (bps)</th><th>Fills</th><th>Benchmark</th><th>Gate</th></tr></thead><tbody>{body}</tbody></table></div></section>
+<section class="panel"><h2>Forward market radar</h2><p class="muted">{html.escape(shadow_text)}</p><div class="scroll"><table><thead><tr><th>Instrument</th><th>Close to close</th><th>Opening relative volume</th><th>Session range</th></tr></thead><tbody>{radar_rows or '<tr><td colspan="4">No forward market session captured yet.</td></tr>'}</tbody></table></div></section>
 <section class="panel"><h2>Trial register</h2><ul>{register_rows or '<li>No trials recorded.</li>'}</ul><p class="muted">No failed trial is silently discarded. Source, cache and private data provenance are kept in local JSON reports. Read the <a href="../DESK.md">operating model</a>.</p></section>
 <footer>Research only. Never a recommendation, guarantee, or live trading system. Local report; not uploaded to GitHub.</footer></main></body></html>"""
     OUT.parent.mkdir(exist_ok=True)

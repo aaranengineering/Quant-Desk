@@ -42,3 +42,16 @@ data or account details.
 A deterministic scheduler can run software by session, subject to machine and
 provider uptime. AI research/review is scheduled, not literally continuous.
 Until a strategy has credible forward evidence, the operator remains flat.
+
+## Forward observational market radar
+`python3 shadow_radar.py` captures the current NY trading session only, at
+least 30 minutes after the calendar close, starting 28 December 2026.
+It reads nine instruments' consolidated delayed market bars; the prior 14
+sessions are warmup. It records the market and hypothetical results of the
+three frozen **rejected** intraday models for research, not as trade signals.
+No real or paper broker orders are placed. No missed date is backfilled as
+forward evidence. `--rehearsal YYYY-MM-DD` checks historical data plumbing
+without counting it as prospective evidence. Run `python3 desk_report.py`
+to refresh the local report. A scheduled check requires the Mac to be
+available and the paper Keychain credentials accessible; otherwise skip the
+observation and record the gap. Do not publish the private data.
