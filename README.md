@@ -56,8 +56,9 @@ Use a **paper-only** Alpaca key and secret in the secure terminal prompts (not
 in chat, source code, shell history, or a GitHub commit). The adapter only reads
 the paper market calendar and historical daily bars. It validates every
 symbol's market-session coverage, follows pagination, and uses all-adjusted
-IEX prices by default. Free delayed SIP access may be tested separately if
-entitled; no subscription upgrade.
+consolidated SIP historical prices when entitled, falling back to IEX only if
+complete and consistently aligned to all requested sessions. No subscription upgrade.
+If neither feed has complete data, fail closed with missing/extra session diagnostics.
 
 The fixed hypothesis uses the 2017–2021 development period and 2022–2025 holdout.
 A buy-and-hold SPY comparator, equal-weight passive comparator and doubled-cost

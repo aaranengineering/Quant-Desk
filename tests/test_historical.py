@@ -1,6 +1,6 @@
 import unittest
 from quantdesk import synthetic
-from historical import fetch, research
+from historical import fetch, fetch_available, research, ProviderError, CoverageError
 
 class HistoricalTests(unittest.TestCase):
     def fake(self, missing=False):
@@ -20,6 +20,28 @@ class HistoricalTests(unittest.TestCase):
 
     def test_missing_session_fails(self):
         with self.assertRaises(ValueError):
+            fetch(self.fake(True),symbols=("SPY",),start="2024-01-02",end="2024-01-03")
+
+    def test_consolidated_history_default(self):
+        def get(endpoint,params):
+            if endpoint.endswith("/stocks/bars"):
+                self.assertEqual(params["feed"],"sip")
+            return self.fake()(endpoint,params)
+        data,feed,failures=fetch_available(get,symbols=("SPY",),start="2024-01-02",end="2024-01-03")
+        self.assertEqual(feed,"sip")
+        self.assertEqual(failures,[])
+
+    def test_free_feed_fallback_only_on_coverage_or_entitlement(self):
+        def get(endpoint,params):
+            if endpoint.endswith("/stocks/bars") and params["feed"]=="sip":
+                raise ProviderError(403,endpoint)
+            return self.fake()(endpoint,params)
+        data,feed,failures=fetch_available(get,symbols=("SPY",),start="2024-01-02",end="2024-01-03")
+        self.assertEqual(feed,"iex")
+        self.assertEqual(len(failures),1)
+
+    def test_calendar_mismatch_diagnostic(self):
+        with self.assertRaisesRegex(CoverageError,"missing 1"):
             fetch(self.fake(True),symbols=("SPY",),start="2024-01-02",end="2024-01-03")
 
     def test_holdout_boundary(self):
